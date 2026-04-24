@@ -1,484 +1,510 @@
 # Backlog: OnTrack-AI
 
 ## Overview
-Hackathon-week delivery of the OnTrack AI vertical slice: MCP + git passive activity capture → Claude-powered summarisation and reasoning → dynamic timeline recomputation → CLI and web timeline view → minimum-viable historical intelligence. Single TypeScript/Next.js 15 codebase. State is in-memory + JSON snapshots; no DB. LLM is Anthropic Claude via `ANTROPHIC_API_KEY`, with a mock mode for deterministic tests and demos. This backlog is seeded comprehensively so the Orchestrator can prioritise, parallelise, and delegate without inventing scope. Priorities: demo-critical path first (WS-1 → WS-2 → WS-4 → WS-5 → WS-6 → WS-7 → WS-8/WS-9 → WS-11), then Historical Intelligence (WS-10) and polish (WS-12).
+Hackathon-week delivery of the OnTrack AI vertical slice: MCP + git passive activity capture → Claude-powered summarisation and reasoning → dynamic timeline recomputation → CLI and web timeline view → minimum-viable historical intelligence. Single TypeScript/Next.js 15 codebase. State is in-memory + JSON snapshots; no DB. LLM is Anthropic Claude via `ANTROPHIC_API_KEY`, with a mock mode for deterministic tests and demos.
+
+**This backlog is parallelism-optimised.** It collapses scaffolding, schemas, config, and credentials into a single foundation megatask (T-F00) so that **Wave 1 contains 13 genuinely parallel-safe tasks** with disjoint ownership zones and zero shared hot files. Wave 2 handles integration; Wave 3 handles finish work. Execution pattern is parallel subagents in per-task git worktrees, with Orchestrator merging `task/<id>` branches back to `main` after Reviewer approval.
 
 ## Workstreams
-- **WS-1: Scaffolding & config** — Next.js 15 app init, TypeScript config, ESLint, env/credentials loader, `ontrack.config.ts`, canonical Zod schemas, gitignore, `.env.example` reconciliation, `data/` snapshot dir, scripts wiring.
-- **WS-2: Activity capture — MCP** — custom MCP server exposing activity-recording tools/resources; client-side MCP adapter to consume events from other configured MCP servers; sample Cursor `mcp.json` snippet.
-- **WS-3: Activity capture — git + synthetic** — git log ingestion adapter; synthetic overlay loader for demo injection; activity normaliser emitting canonical `ActivityEvent`.
-- **WS-4: AI reasoning — Claude client + prompts** — Anthropic SDK wrapper with mock/live toggle and token cap; prompt templates for summarise / deviation / recommend; structured JSON response validation.
-- **WS-5: Execution Understanding Engine** — velocity calc, activity → task progress map, scope-delta detector.
-- **WS-6: Dynamic Timeline Recalculation** — pure timeline engine consuming plan + velocity + scope-delta + disruptions, emitting `TimelineState`.
-- **WS-7: Deviation detection & recommendations** — wires timeline + activity + LLM to produce cited deviation explanations and actionable recommendations.
-- **WS-8: Web UI — Timeline View** — single `app/page.tsx` rendering status, timeline, events, recommendations; API routes for state and pipeline trigger.
-- **WS-9: CLI entrypoints** — `run`, `demo`, `mcp:server` scripts printing Markdown/JSON.
-- **WS-10: Historical Intelligence Layer (MVP)** — snapshot store, cross-project insight aggregator, surfaced in CLI + UI.
-- **WS-11: Demo scenario & fixtures** — scripted scenario matching PRD §7, recorded Claude responses for deterministic playback.
-- **WS-12: Tests, docs, polish** — vitest setup, unit + integration tests, README with quickstart and architecture diagram.
+- **WS-1: Foundation** — the one-shot scaffold + schemas + config + credentials megatask (T-F00).
+- **WS-2: Activity capture — MCP** — custom MCP server; client-side MCP adapter.
+- **WS-3: Activity capture — git + synthetic + normaliser** — git log ingestion, synthetic demo overlay, unified activity normaliser.
+- **WS-4: AI reasoning — Claude client + prompts** — Anthropic SDK wrapper with mock/live toggle; prompt templates with structured JSON response schemas.
+- **WS-5: Execution Understanding Engine** — velocity calc, progress map, scope-delta detector.
+- **WS-6: Dynamic Timeline Recalculation** — pure timeline engine.
+- **WS-7: Deviation detection & recommendations** — LLM-backed reasoning wiring.
+- **WS-8: Web UI + API routes** — Timeline View page and HTTP routes.
+- **WS-9: CLI entrypoints** — `run`, `demo`, `mcp:server`.
+- **WS-10: Historical Intelligence Layer (MVP)** — snapshot store, cross-project insight aggregator, seed fixtures.
+- **WS-11: Pipeline orchestration** — top-level `runPipeline`.
+- **WS-12: Tests, docs, polish** — E2E test, README.
+
+## Wave map
+
+```
+Wave 0 (serial, 1 task):
+  T-F00 Foundation megatask
+      │
+Wave 1 (mass parallel, 13 tasks — disjoint zones, zero hot files):
+  ├── T-101 git ingest          ├── T-108 velocity calc
+  ├── T-102 synthetic overlay   ├── T-109 progress map
+  ├── T-103 activity normaliser ├── T-110 scope-delta
+  ├── T-104 MCP server          ├── T-111 snapshot store
+  ├── T-105 MCP client          ├── T-112 insights aggregator
+  ├── T-106 Claude client       ├── T-113 history seed fixtures
+  └── T-107 prompts + schemas
+      │
+Wave 2 (integration, partial parallel):
+  T-201 timeline engine            (needs T-108,T-109,T-110)
+    → T-202 reasoning wiring       (needs T-201, T-106, T-107)
+  T-203 pipeline orchestrator      (needs capture + engine + reasoning + store)
+    → T-204 API routes             (needs T-203, T-111, T-112)    ┐
+    → T-205 CLI run                (needs T-203)                  ├─ parallel
+    → T-206 CLI demo + fixtures    (needs T-205, T-102, T-113)    ┘
+      │
+Wave 3 (finish, parallel):
+  ├── T-301 Web UI Timeline View   (needs T-204)
+  ├── T-302 E2E integration test   (needs T-206)
+  └── T-303 README + architecture  (needs T-104, T-206)
+```
+
+Peak concurrency: **13 engineer subagents** during Wave 1. Peak again at **3** in Wave 3.
 
 ## Ready
 
-- ID: T-002
-  Title: Add `vitest` + test harness with TS/React support
-  Workstream: WS-12
-  Owner: unassigned
-  Status: ready
-  Priority: P1
-  Dependencies: T-001
-  Ownership zone:
-  - Allowed: `package.json`, `vitest.config.ts`, `src/__tests__/**`
-  Acceptance criteria:
-  - `vitest` + `@vitejs/plugin-react` + `jsdom` installed as devDependencies.
-  - `vitest.config.ts` configures `environment: "jsdom"` for component tests and a global setup file.
-  - `npm test` runs `vitest run`; `npm run test:watch` runs `vitest`.
-  - A trivial smoke test under `src/__tests__/smoke.test.ts` passes.
-  - Next.js build is unaffected.
+### Wave 0 — Foundation (serial, must land first)
 
-- ID: T-003
-  Title: Implement credentials loader for Anthropic key
+- ID: T-F00
+  Title: Foundation megatask — scaffold, schemas, config, credentials, vitest, folder tree, all deps, all scripts
   Workstream: WS-1
   Owner: unassigned
   Status: ready
   Priority: P1
-  Dependencies: T-001
+  Dependencies: none
   Ownership zone:
-  - Allowed: `src/credentials/**`, `.env.example`
+  - Allowed: `package.json`, `package-lock.json`, `tsconfig.json`, `next.config.ts`, `eslint.config.mjs`, `next-env.d.ts`, `postcss.config.mjs`, `tailwind.config.ts` (if emitted), `.gitignore`, `vitest.config.ts`, `app/layout.tsx`, `app/page.tsx`, `app/globals.css`, `public/**`, `src/plan/schema.ts`, `src/plan/schema.test.ts`, `src/config/ontrack.config.ts`, `src/config/loader.ts`, `src/config/loader.test.ts`, `src/credentials/index.ts`, `src/credentials/index.test.ts`, `src/capture/git/.gitkeep`, `src/capture/mcp/.gitkeep`, `src/capture/synthetic/.gitkeep`, `src/ai/.gitkeep`, `src/ai/prompts/.gitkeep`, `src/engine/.gitkeep`, `src/history/.gitkeep`, `src/pipeline/.gitkeep`, `src/cli/.gitkeep`, `app/api/.gitkeep`, `fixtures/.gitkeep`, `fixtures/history/.gitkeep`, `data/.gitkeep`, `data/snapshots/.gitkeep`, `data/history/.gitkeep`, `scripts/.gitkeep`, `src/smoke.test.ts`
+  - Disallowed: `.swarm/**`, `.env`, `.env.example`, `ontrack-ai.proposal.md`, `README.md` (keep the existing one-liner; T-303 fully rewrites it)
   Acceptance criteria:
-  - Reads `ANTROPHIC_API_KEY` (exact sponsor spelling preserved) from `process.env`.
-  - Supports `.env.local` overriding `.env` via Next.js built-in env loading — no new dep unless necessary; if a CLI context needs explicit loading, use `dotenv` behind a helper.
-  - Exposes `getAnthropicKey(): string` that throws a clear error naming the missing key.
-  - Never logs the key or returns it in error messages.
-  - `.env.example` documents the key with a placeholder (do not rename).
-  - Unit tests cover present/missing cases via env injection.
+  - **Scaffold**: `create-next-app@latest . --yes --ts --app --tailwind --eslint --src-dir --import-alias "@/*" --use-npm` (or equivalent). `npm run dev` boots; `npm run build` succeeds; `npm run lint` passes.
+  - **Node engines**: `"engines": { "node": ">=20" }` in `package.json`.
+  - **Runtime deps installed**: `zod`, `@anthropic-ai/sdk`, `@modelcontextprotocol/sdk`, `simple-git`, `commander`, `p-limit`, `dotenv`.
+  - **Dev deps installed**: `vitest`, `@vitejs/plugin-react`, `jsdom`, `@types/node`, `tsx`.
+  - **All package.json scripts pre-wired** (point at future files — they don't need to exist yet):
+    - `"dev"` (Next default)
+    - `"build"` (Next default)
+    - `"start"` (Next default)
+    - `"lint"` (Next default)
+    - `"test": "vitest run"`
+    - `"test:watch": "vitest"`
+    - `"mcp:server": "tsx src/cli/mcpServer.ts"`
+    - `"ontrack": "tsx src/cli/run.ts"`
+    - `"demo": "tsx src/cli/demo.ts"`
+    - `"seed:history": "tsx scripts/seedHistory.ts"`
+  - **`.gitignore` finalised** (merge, don't overwrite): `node_modules/`, `.next/`, `coverage/`, `data/`, `.env`, `.env.local`, plus whatever CNA added.
+  - **`data/` runtime dirs gitignored but browseable**: `data/`, `data/snapshots/`, `data/history/` each contain a `.gitkeep`; `.gitignore` excludes their contents except the `.gitkeep`:
+    ```
+    data/**
+    !data/
+    !data/**/.gitkeep
+    !data/snapshots/
+    !data/history/
+    ```
+    (Or equivalent pattern that commits the empty-folder structure.)
+  - **Canonical Zod schemas** in `src/plan/schema.ts` (full implementation, not stubs) exporting both Zod schemas and inferred TS types for:
+    - `ActivityEvent`: `{ id: string, ts: string(ISO), source: "git"|"mcp"|"synthetic", actor: string, kind: string, payload: unknown, taskHint?: string }`
+    - `Disruption`: `{ id, kind: "leave"|"downtime"|"other", start: ISO, end: ISO, actor?: string, note?: string }`
+    - `Task`: `{ id, title, type, estimateHours: number>=0, dependsOn: string[], status: "todo"|"in_progress"|"blocked"|"done", owner?: string }`
+    - `Project`: `{ id, title, tasks: Task[], plannedStart: ISO, plannedEnd: ISO, disruptions: Disruption[] }`
+    - `TimelineEvent`: `{ id, ts, kind: "scope_change"|"velocity_shift"|"blocker"|"completion", note, evidenceActivityIds: string[] }`
+    - `Recommendation`: `{ id, kind: "extend"|"reduce_scope"|"reallocate"|"parallelize", note, evidenceActivityIds: string[] }`
+    - `TimelineState`: `{ projectId, asOf, velocity: { itemsPerDay, hoursPerDay }, scopeDelta: { addedTaskIds, removedTaskIds, hoursDelta }, etaOriginal: ISO, etaRecomputed: ISO, delayDays: number, status: "on_track"|"off_track", events: TimelineEvent[], recommendations: Recommendation[] }`
+    - `ProjectSnapshot`: `{ project: Project, finalState: TimelineState, completedAt: ISO }`
+    - Tests in `src/plan/schema.test.ts` covering good + bad payloads for each.
+  - **Config**: `src/config/ontrack.config.ts` exports a typed `OntrackConfig` object with:
+    - `llm.model` default `claude-sonnet-4-5`, overridable via `ANTROPHIC_MODEL` env at load time
+    - `llm.maxTokensPerCall=1500`, `llm.temperature=0`
+    - `llm.mode` sourced from `ONTRACK_LLM_MODE` (`"mock"|"live"`, default `"mock"`)
+    - `capture.gitMaxCommits=500`
+    - `capture.syntheticOverlayPath="fixtures/overlay.scenarios.json"`
+    - `timeline.hoursPerDay=6`, `timeline.workdaysPerWeek=5`, `timeline.velocitySmoothingDays=3`
+    - `snapshot.dir="data/snapshots"`, `snapshot.currentFile="data/current.json"`
+    - `history.dir="data/history"`
+    - `status.onTrackDelayDaysThreshold=0.5`
+    - `loader.ts` exports `loadConfig(): OntrackConfig` validating via Zod; throws on missing/invalid fields.
+    - Tests in `src/config/loader.test.ts` assert defaults, env-override of model, and validation failure.
+  - **Credentials**: `src/credentials/index.ts` exports `getAnthropicKey(): string` reading `ANTROPHIC_API_KEY` (exact sponsor spelling) from `process.env`. Throws a clear error naming the missing key. Never logs the key. Tests in `src/credentials/index.test.ts` cover present/missing cases via env injection.
+  - **Vitest wired**: `vitest.config.ts` with `environment: "jsdom"`, plugin React for future UI tests. `npm test` runs `vitest run` and passes with a placeholder smoke test at `src/smoke.test.ts` plus the schema/config/credentials tests above.
+  - **Folder skeleton browsable**: every folder the later waves need exists with at least a `.gitkeep`. Empty folders in Git aren't allowed — each gets a `.gitkeep`. Folders to create: `src/capture/git/`, `src/capture/mcp/`, `src/capture/synthetic/`, `src/ai/`, `src/ai/prompts/`, `src/engine/`, `src/history/`, `src/pipeline/`, `src/cli/`, `app/api/`, `fixtures/`, `fixtures/history/`, `scripts/`.
+  - **No modifications outside the Allowed zone**. Specifically: `.swarm/**`, `.env`, `.env.example`, and `ontrack-ai.proposal.md` are untouched.
+  - **Commits** on branch `task/T-F00`, reasonably atomic (suggested: one commit for scaffold, one for schemas/config/credentials/tests).
 
-- ID: T-004
-  Title: Author `src/config/ontrack.config.ts` non-secret config
-  Workstream: WS-1
-  Owner: unassigned
-  Status: ready
-  Priority: P1
-  Dependencies: T-001
-  Ownership zone:
-  - Allowed: `src/config/**`
-  Acceptance criteria:
-  - Exports a typed `OntrackConfig` object with keys:
-    - `llm.model` (default `claude-sonnet-4-5` or current best — document choice), `llm.maxTokensPerCall=1500`, `llm.temperature=0`, `llm.mode: "mock"|"live"` sourced from `ONTRACK_LLM_MODE`, default `mock`.
-    - `capture.gitMaxCommits=500`, `capture.syntheticOverlayPath="fixtures/overlay.scenarios.json"`.
-    - `timeline.hoursPerDay=6`, `timeline.workdaysPerWeek=5`, `timeline.velocitySmoothingDays=3`.
-    - `snapshot.dir="data/snapshots"`, `snapshot.currentFile="data/current.json"`.
-    - `history.dir="data/history"`.
-    - `status.onTrackDelayDaysThreshold=0.5`.
-  - Loader validates shape via Zod; throws on missing/invalid fields.
-  - No secret values present.
-  - Unit test asserts defaults and validation.
+### Wave 1 — Mass parallel (all depend only on T-F00)
 
-- ID: T-005
-  Title: Canonical Zod schemas for `ActivityEvent`, `Task`, `Project`, `TimelineState`, `ProjectSnapshot`
-  Workstream: WS-1
-  Owner: unassigned
-  Status: ready
-  Priority: P1
-  Dependencies: T-001
-  Ownership zone:
-  - Allowed: `src/plan/schema.ts`, `src/plan/__tests__/schema.test.ts`
-  Acceptance criteria:
-  - `ActivityEvent`: `{ id: string, ts: string(ISO), source: "git"|"mcp"|"synthetic", actor: string, kind: string, payload: unknown, taskHint?: string }`.
-  - `Task`: `{ id, title, type, estimateHours: number>=0, dependsOn: string[], status: "todo"|"in_progress"|"blocked"|"done", owner?: string }`.
-  - `Disruption`: `{ id, kind: "leave"|"downtime"|"other", start: ISO, end: ISO, actor?: string, note?: string }`.
-  - `Project`: `{ id, title, tasks: Task[], plannedStart: ISO, plannedEnd: ISO, disruptions: Disruption[] }`.
-  - `TimelineEvent`: `{ id, ts, kind: "scope_change"|"velocity_shift"|"blocker"|"completion", note, evidenceActivityIds: string[] }`.
-  - `Recommendation`: `{ id, kind: "extend"|"reduce_scope"|"reallocate"|"parallelize", note, evidenceActivityIds: string[] }`.
-  - `TimelineState`: `{ projectId, asOf, velocity: { itemsPerDay, hoursPerDay }, scopeDelta: { addedTaskIds, removedTaskIds, hoursDelta }, etaOriginal: ISO, etaRecomputed: ISO, delayDays: number, status: "on_track"|"off_track", events: TimelineEvent[], recommendations: Recommendation[] }`.
-  - `ProjectSnapshot`: `{ project: Project, finalState: TimelineState, completedAt: ISO }`.
-  - All schemas exported as Zod + inferred TS types.
-  - Unit tests validate representative good + bad payloads for each schema.
-
-- ID: T-006
-  Title: Seed mock tasks fixture and loader
-  Workstream: WS-1
-  Owner: unassigned
-  Status: ready
-  Priority: P1
-  Dependencies: T-005
-  Ownership zone:
-  - Allowed: `fixtures/tasks.json`, `src/plan/tasks.ts`, `src/plan/__tests__/tasks.test.ts`
-  Acceptance criteria:
-  - `fixtures/tasks.json` encodes a single `Project` matching PRD §7: 5 features planned across 7 days, realistic estimates, one task with `type="auth"` used later by historical insight.
-  - `loadProject(path): Project` parses via Zod schema; throws with actionable message on failure.
-  - Unit test round-trips the fixture.
-
-- ID: T-007
+- ID: T-101
   Title: Git activity ingestion adapter
   Workstream: WS-3
   Owner: unassigned
   Status: ready
   Priority: P1
-  Dependencies: T-005
+  Dependencies: T-F00
   Ownership zone:
-  - Allowed: `src/capture/git/**`, `src/capture/git/__tests__/**`
+  - Allowed: `src/capture/git/ingest.ts`, `src/capture/git/ingest.test.ts`, `src/capture/git/index.ts`
+  - Disallowed: anything outside `src/capture/git/`
   Acceptance criteria:
-  - `ingestGit({ repoPath, since?, maxCommits }): Promise<ActivityEvent[]>` — runs `git log --pretty=format:... -n <max>` via `execFile`, or uses `simple-git` (dep allowed; justify in implementation note).
-  - Each commit → one `ActivityEvent` with `source: "git"`, `actor: author`, `kind: "commit"`, `payload: { sha, subject, files? }`, `ts: authorDate`.
-  - Best-effort `taskHint`: if commit subject contains `T-\d+` or matches a task title keyword, populate `taskHint` with the matched task ID.
-  - Handles missing `git` binary and non-repo paths with clear errors.
-  - Unit test uses a temp dir with a mini git repo (2–3 commits) and asserts event shape + ordering.
+  - `ingestGit({ repoPath, since?: string, maxCommits?: number }): Promise<ActivityEvent[]>`. Uses `simple-git` (already installed).
+  - Each commit → one `ActivityEvent` with `source: "git"`, `actor: author.email || author.name`, `kind: "commit"`, `payload: { sha, subject, body?, files?: string[] }`, `ts: authorDate` (ISO).
+  - `taskHint` populated when commit subject matches `/T-\d+/` OR a case-insensitive keyword overlap with any task title in a provided task list (the function accepts an optional `tasks?: Task[]` param; document the match rule).
+  - Handles missing `git` binary, non-repo paths, empty history with clear typed errors.
+  - Tests use a temp dir mini-repo with 3 commits (including one `T-101:` subject for taskHint matching) and assert event shape + ordering + taskHint path.
 
-- ID: T-008
-  Title: Synthetic overlay loader for demo injection
+- ID: T-102
+  Title: Synthetic activity overlay loader + demo scenario fixture
   Workstream: WS-3
   Owner: unassigned
   Status: ready
   Priority: P1
-  Dependencies: T-005
+  Dependencies: T-F00
   Ownership zone:
-  - Allowed: `src/capture/synthetic/**`, `fixtures/overlay.scenarios.json`, `src/capture/synthetic/__tests__/**`
+  - Allowed: `src/capture/synthetic/overlay.ts`, `src/capture/synthetic/overlay.test.ts`, `src/capture/synthetic/index.ts`, `fixtures/overlay.scenarios.json`
+  - Disallowed: other overlay/fixture paths
   Acceptance criteria:
-  - `loadOverlay(scenarioName): { events: ActivityEvent[], scopeAdditions: Task[], disruptions: Disruption[] }`.
-  - `fixtures/overlay.scenarios.json` contains at least one scenario named `hackathon_demo` matching PRD §7: one scope-add event (new feature task), one `leave` disruption (2 days mid-project), one `downtime` event.
-  - Invalid scenario name throws a listed-available-scenarios error.
-  - Unit test loads the `hackathon_demo` scenario and asserts counts + shapes.
+  - `loadOverlay(scenarioName: string, path?: string): { events: ActivityEvent[], scopeAdditions: Task[], disruptions: Disruption[] }`.
+  - `fixtures/overlay.scenarios.json` contains a `hackathon_demo` scenario matching PRD §7: one scope-add task (new feature, `type: "auth"` to interact with insights later), one `leave` disruption (2 days mid-project), one `downtime` event.
+  - Invalid scenario name throws listing-available-scenarios error.
+  - All items validate against schemas from `src/plan/schema.ts`.
+  - Tests load `hackathon_demo` and assert counts + shapes; plus a bad-name error case.
 
-- ID: T-009
-  Title: Activity normaliser & merger
+- ID: T-103
+  Title: Activity normaliser (merge + sort + validate)
   Workstream: WS-3
   Owner: unassigned
   Status: ready
   Priority: P1
-  Dependencies: T-007, T-008
+  Dependencies: T-F00
   Ownership zone:
-  - Allowed: `src/capture/normalize.ts`, `src/capture/__tests__/normalize.test.ts`
+  - Allowed: `src/capture/normalize.ts`, `src/capture/normalize.test.ts`
+  - Disallowed: anything inside `src/capture/{git,mcp,synthetic}/`
   Acceptance criteria:
   - `mergeActivity(sources: ActivityEvent[][]): ActivityEvent[]` — dedupes by `id`, sorts ascending by `ts`, stable for equal timestamps.
-  - Validates every event via Zod before merging; invalid events are dropped and logged (without PII).
-  - Unit test covers dedup across sources and ordering.
+  - Validates every event via Zod before merging; invalid events are dropped and counted, and the function returns both `events` and `skipped: number` (update signature to `{ events, skipped }` — document clearly).
+  - No dependency on git/synthetic/mcp modules; operates purely on `ActivityEvent[]` arrays.
+  - Tests cover: dedup across sources, ordering, stability, invalid drop counting.
 
-- ID: T-010
-  Title: Custom MCP server for activity recording
+- ID: T-104
+  Title: Custom MCP server — activity recording tools + project resource
   Workstream: WS-2
   Owner: unassigned
   Status: ready
   Priority: P1
-  Dependencies: T-005, T-009
+  Dependencies: T-F00
   Ownership zone:
-  - Allowed: `src/capture/mcp/server.ts`, `src/cli/mcpServer.ts`, `src/capture/mcp/__tests__/**`, `package.json` (script + dep add)
+  - Allowed: `src/capture/mcp/server.ts`, `src/capture/mcp/server.test.ts`, `src/capture/mcp/index.ts`, `src/cli/mcpServer.ts`
+  - Disallowed: `src/capture/mcp/client.ts` (owned by T-105), other capture folders
   Acceptance criteria:
-  - Uses `@modelcontextprotocol/sdk` (pinned version recorded in implementation note).
+  - Uses `@modelcontextprotocol/sdk` (pinned version recorded in the Engineer task report). Stdio transport.
   - Exposes tools:
-    - `record_activity({ kind, payload, taskHint? })` — appends an `ActivityEvent` to the in-memory buffer with `source: "mcp"`.
-    - `record_blocker({ taskId, note })` — shorthand that emits a blocker event.
-  - Exposes resource `ontrack://project/current` — returns current `Project` JSON.
-  - `npm run mcp:server` starts the server over stdio transport.
-  - A sample `mcp.json` snippet is added to `README.md` documenting how Cursor connects.
-  - Unit test spins up the server in-process and asserts tool invocations append to the buffer with correct shape.
+    - `record_activity({ kind: string, payload: unknown, taskHint?: string })` — appends an `ActivityEvent` to an in-memory buffer with `source: "mcp"`, `ts = now`, `actor = "mcp"`, returns `{ id }`.
+    - `record_blocker({ taskId: string, note: string })` — shorthand that emits a blocker event tagged with `taskHint = taskId`.
+    - `read_activity()` — returns the current buffer and clears it (consumed by the pipeline).
+  - Exposes resource `ontrack://project/current` — returns current project JSON from `fixtures/tasks.json` (path configurable via config).
+  - `src/cli/mcpServer.ts` is the stdio entrypoint used by `npm run mcp:server` (script already wired in T-F00).
+  - Tests spin up the server in-process, invoke tools + resource, assert buffer state and shapes.
+  - No dependency on T-101/T-102/T-103 (MCP buffer is independent).
 
-- ID: T-011
-  Title: Client-side MCP adapter (optional consumer)
+- ID: T-105
+  Title: MCP client adapter — pull events from configured external servers
   Workstream: WS-2
   Owner: unassigned
   Status: ready
   Priority: P3
-  Dependencies: T-010
+  Dependencies: T-F00
   Ownership zone:
-  - Allowed: `src/capture/mcp/client.ts`, `src/capture/mcp/__tests__/client.test.ts`
+  - Allowed: `src/capture/mcp/client.ts`, `src/capture/mcp/client.test.ts`
+  - Disallowed: `src/capture/mcp/server.ts` (owned by T-104)
   Acceptance criteria:
-  - `connectMcp(serverSpec): Promise<{ pull(): Promise<ActivityEvent[]>, close(): Promise<void> }>`.
-  - Configurable via `ontrack.config.ts` list of MCP server specs (name, command, args).
-  - On pull, queries configured servers and normalises results to `ActivityEvent[]`.
-  - Documented as best-effort — gracefully skips unreachable servers with a warning (no throw).
-  - Unit test uses a fake in-process server and asserts pulled events.
+  - `connectMcp(serverSpec: { name, command, args }): Promise<{ pull(): Promise<ActivityEvent[]>, close(): Promise<void> }>`.
+  - Pull uses MCP tool/resource calls configured by the spec; result normalised to `ActivityEvent[]` with `source: "mcp"`.
+  - Unreachable servers: `close()` is safe, `pull()` returns `[]` with a logged warning (no throw).
+  - Tests use a fake in-process server and assert pulled events + graceful unreachable-server handling.
 
-- ID: T-012
-  Title: Anthropic Claude client wrapper with mock/live toggle
+- ID: T-106
+  Title: Anthropic Claude client with mock/live toggle + token cap
   Workstream: WS-4
   Owner: unassigned
   Status: ready
   Priority: P1
-  Dependencies: T-003, T-004
+  Dependencies: T-F00
   Ownership zone:
-  - Allowed: `src/ai/claude.ts`, `src/ai/__tests__/claude.test.ts`, `package.json` (dep add)
+  - Allowed: `src/ai/claude.ts`, `src/ai/claude.test.ts`, `src/ai/index.ts`, `fixtures/recorded-claude-responses.json`
+  - Disallowed: `src/ai/prompts/**` (owned by T-107)
   Acceptance criteria:
-  - Installs `@anthropic-ai/sdk`.
-  - Exports `createClaude(config, credentials): { complete(messages, schema): Promise<T> }` where `schema` is a Zod schema used to validate the structured response.
-  - Honours `llm.mode`: `mock` reads from `fixtures/recorded-claude-responses.json` keyed by a stable prompt hash; `live` calls the real API.
+  - `createClaude(config, credentials): { complete<T>(args: { system?: string, user: string, schema: ZodType<T>, cacheKey?: string }): Promise<T> }`.
+  - Honours `config.llm.mode`:
+    - `mock` reads from `fixtures/recorded-claude-responses.json` keyed by `cacheKey || sha1(system+user)`; throws if key absent and mode is `mock`.
+    - `live` calls `@anthropic-ai/sdk` with `model = config.llm.model`, `max_tokens = config.llm.maxTokensPerCall`, `temperature = config.llm.temperature`.
   - Enforces `maxTokensPerCall` per call; hard-rejects requests above cap.
-  - Never logs the prompt or response body in production logs (summary only).
-  - Unit test validates: mock path returns recorded response, token cap enforced, schema validation failure throws with context.
+  - Never logs prompt or response body (only length + mode).
+  - Ships an initial `fixtures/recorded-claude-responses.json` containing **empty object `{}`** — later tasks (T-107, T-206) append recordings.
+  - Tests: mock path returns recorded response, cap enforced, schema validation failure throws with context, missing-key error path.
 
-- ID: T-013
-  Title: Prompt templates — summarise / deviation / recommend
+- ID: T-107
+  Title: Prompt builders + response schemas (summarise / explainDeviation / recommend)
   Workstream: WS-4
   Owner: unassigned
   Status: ready
   Priority: P1
-  Dependencies: T-012
+  Dependencies: T-F00
   Ownership zone:
-  - Allowed: `src/ai/prompts/**`, `src/ai/__tests__/prompts.test.ts`
+  - Allowed: `src/ai/prompts/summarise.ts`, `src/ai/prompts/deviation.ts`, `src/ai/prompts/recommend.ts`, `src/ai/prompts/summarise.test.ts`, `src/ai/prompts/deviation.test.ts`, `src/ai/prompts/recommend.test.ts`, `src/ai/prompts/index.ts`
+  - Disallowed: `src/ai/claude.ts` (owned by T-106)
   Acceptance criteria:
-  - `summariseActivity({ events, project }): string` — builds a user message producing a JSON object `{ changelog: string[], worked_on: string[], changed: string[], blockers: string[] }`.
-  - `explainDeviation({ state, events, project }): string` — builds a user message producing `{ causes: Array<{ note, evidence_activity_ids: string[] }> }` with an explicit instruction: "every cause MUST cite at least one activity id from the provided list; do not invent ids".
-  - `recommend({ state, project }): string` — builds a user message producing `{ recommendations: Array<{ kind: "extend"|"reduce_scope"|"reallocate"|"parallelize", note, evidence_activity_ids: string[] }> }`.
-  - Each prompt file exports both the builder and the Zod response schema.
-  - Unit tests snapshot the rendered prompt for a fixed input and validate the schema against a canned good/bad response.
+  - Each file exports `{ buildUserMessage(input): { system, user, cacheKey }, ResponseSchema: ZodType<...> }`.
+  - `summarise`: response `{ changelog: string[], worked_on: string[], changed: string[], blockers: string[] }`.
+  - `deviation`: response `{ causes: Array<{ note: string, evidence_activity_ids: string[] }> }`, with an explicit instruction in the user message: "every cause MUST cite at least one activity id from the provided list; do not invent ids."
+  - `recommend`: response `{ recommendations: Array<{ kind: "extend"|"reduce_scope"|"reallocate"|"parallelize", note: string, evidence_activity_ids: string[] }> }`.
+  - `cacheKey` is deterministic over normalised input (stable JSON stringify → hash).
+  - Tests snapshot the user message for a fixed input and validate the response schema against canned good + bad responses.
+  - No dependency on T-106; builders are pure, consumers wire them into the client.
 
-- ID: T-014
+- ID: T-108
   Title: Velocity calculator
   Workstream: WS-5
   Owner: unassigned
   Status: ready
   Priority: P1
-  Dependencies: T-005, T-009
+  Dependencies: T-F00
   Ownership zone:
-  - Allowed: `src/engine/velocity.ts`, `src/engine/__tests__/velocity.test.ts`
+  - Allowed: `src/engine/velocity.ts`, `src/engine/velocity.test.ts`
+  - Disallowed: other engine files
   Acceptance criteria:
-  - `computeVelocity({ events, asOf, windowDays }): { itemsPerDay: number, hoursPerDay: number }`.
-  - Items counted from `kind: "commit"` and MCP `kind: "task_progress"` events, weighted per `payload.hoursSpent` when present; otherwise fallback to `config.timeline.hoursPerDay / (avg events per day)`.
+  - `computeVelocity({ events: ActivityEvent[], asOf: string, windowDays: number, config }): { itemsPerDay: number, hoursPerDay: number }`.
+  - Items counted from `kind: "commit"` and MCP `kind: "task_progress"` events, weighted per `payload.hoursSpent` when present; fallback to `config.timeline.hoursPerDay / (avg events per day)`.
   - Excludes timestamps outside `[asOf - windowDays, asOf]`.
-  - Unit tests cover: zero activity, single-day burst, sustained cadence, events outside window excluded.
+  - Tests: zero activity, single-day burst, sustained cadence, events outside window excluded.
 
-- ID: T-015
+- ID: T-109
   Title: Activity → task progress mapping
   Workstream: WS-5
   Owner: unassigned
   Status: ready
   Priority: P1
-  Dependencies: T-005, T-009
+  Dependencies: T-F00
   Ownership zone:
-  - Allowed: `src/engine/progressMap.ts`, `src/engine/__tests__/progressMap.test.ts`
+  - Allowed: `src/engine/progressMap.ts`, `src/engine/progressMap.test.ts`
+  - Disallowed: other engine files
   Acceptance criteria:
   - `mapProgress({ events, tasks }): Map<taskId, { progressPct: number, lastActivityTs: string }>`.
-  - Uses `event.taskHint` when present; falls back to token-overlap heuristic between event kind/payload text and task title (document the heuristic).
-  - `progressPct` is clamped [0,1] and derived from `completed/estimate` where `completed` sums recognised activity contributions.
-  - Tasks with no matching activity return `progressPct: 0`.
-  - Unit tests cover: explicit `taskHint`, keyword fallback match, no-match case, clamp behaviour.
+  - Uses `event.taskHint` when present; falls back to token-overlap heuristic between `event.kind + event.payload` (stringified) and task title (document the heuristic).
+  - `progressPct` clamped [0,1]; tasks with no match return `0`.
+  - Tests: explicit `taskHint`, keyword fallback, no-match, clamp behaviour.
 
-- ID: T-016
+- ID: T-110
   Title: Scope-delta detector
   Workstream: WS-5
   Owner: unassigned
   Status: ready
   Priority: P1
-  Dependencies: T-005
+  Dependencies: T-F00
   Ownership zone:
-  - Allowed: `src/engine/scopeDelta.ts`, `src/engine/__tests__/scopeDelta.test.ts`
+  - Allowed: `src/engine/scopeDelta.ts`, `src/engine/scopeDelta.test.ts`
+  - Disallowed: other engine files
   Acceptance criteria:
-  - `computeScopeDelta({ plannedTasks, currentTasks }): { addedTaskIds: string[], removedTaskIds: string[], hoursDelta: number }`.
-  - `hoursDelta` sums `estimateHours` of added minus removed.
-  - Unit tests cover: added only, removed only, both, empty inputs.
+  - `computeScopeDelta({ plannedTasks, currentTasks }): { addedTaskIds: string[], removedTaskIds: string[], hoursDelta: number }`. `hoursDelta = sum(added.estimateHours) - sum(removed.estimateHours)`.
+  - Tests: added only, removed only, both, empty inputs.
 
-- ID: T-017
-  Title: Timeline recomputation engine
-  Workstream: WS-6
-  Owner: unassigned
-  Status: ready
-  Priority: P1
-  Dependencies: T-014, T-015, T-016
-  Ownership zone:
-  - Allowed: `src/engine/timeline.ts`, `src/engine/__tests__/timeline.test.ts`
-  Acceptance criteria:
-  - `recomputeTimeline({ project, progress, velocity, scopeDelta, asOf, config }): TimelineState`.
-  - Remaining hours = sum of `(1 - progressPct) * task.estimateHours` for incomplete tasks + `scopeDelta.hoursDelta`.
-  - Available hours/day = `config.timeline.hoursPerDay` multiplied by workday factor, reduced during overlapping `disruptions` windows.
-  - `etaRecomputed` = `asOf + ceil(remainingHours / availableHoursPerDay)` rolled forward over weekends/workdays per config.
-  - `delayDays` = business-day difference between `etaRecomputed` and `project.plannedEnd` (can be negative).
-  - `status` = `"on_track"` iff `abs(delayDays) <= config.status.onTrackDelayDaysThreshold`.
-  - Emits `TimelineEvent[]` for: each scope-change, velocity shifts over threshold, disruption windows active at `asOf`.
-  - Unit tests cover: baseline no-delay, scope-add delay, velocity-drop delay, leave disruption delay, combination of all three (PRD §7 scenario).
-  - Function is pure (no I/O, no LLM calls).
-
-- ID: T-018
-  Title: Deviation + recommendation wiring (LLM-backed)
-  Workstream: WS-7
-  Owner: unassigned
-  Status: ready
-  Priority: P1
-  Dependencies: T-012, T-013, T-017
-  Ownership zone:
-  - Allowed: `src/engine/reasoning.ts`, `src/engine/__tests__/reasoning.test.ts`
-  Acceptance criteria:
-  - `explainAndRecommend({ state, events, project, claude }): Promise<{ events: TimelineEvent[], recommendations: Recommendation[] }>`.
-  - Calls `explainDeviation` prompt; validates response; translates each `cause` into a `TimelineEvent` of kind `velocity_shift` or `scope_change` or `blocker` based on cited evidence.
-  - Calls `recommend` prompt; validates response; maps to `Recommendation[]`.
-  - Drops any cause/recommendation whose cited `evidence_activity_ids` are not present in the provided event list (anti-hallucination guard).
-  - Merges LLM-derived events with the deterministic events from T-017; deterministic events take precedence on conflict (same kind + timestamp).
-  - Unit test uses mock Claude with a canned response covering: good citation path, bad citation dropped, recommendation mapping.
-
-- ID: T-019
-  Title: Pipeline orchestrator
-  Workstream: WS-6
-  Owner: unassigned
-  Status: ready
-  Priority: P1
-  Dependencies: T-006, T-009, T-017, T-018
-  Ownership zone:
-  - Allowed: `src/pipeline/run.ts`, `src/pipeline/__tests__/run.test.ts`
-  Acceptance criteria:
-  - `runPipeline({ project, sources, asOf, claude, config }): Promise<TimelineState>`.
-  - Sources: `git` params, `mcp` buffer snapshot, `synthetic` scenario — each optional; merges via T-009.
-  - Orchestrates: load events → compute progress → compute velocity → compute scope-delta → recompute timeline → explain + recommend → return state.
-  - Writes latest state to `config.snapshot.currentFile` atomically (tmp + rename).
-  - Unit test wires mocked sources and mocked Claude and asserts final `TimelineState` shape + snapshot write.
-
-- ID: T-020
-  Title: Snapshot store (read/write/atomic)
+- ID: T-111
+  Title: Snapshot store (atomic JSON I/O)
   Workstream: WS-10
   Owner: unassigned
   Status: ready
   Priority: P1
-  Dependencies: T-005
+  Dependencies: T-F00
   Ownership zone:
-  - Allowed: `src/history/store.ts`, `src/history/__tests__/store.test.ts`
+  - Allowed: `src/history/store.ts`, `src/history/store.test.ts`, `src/history/index.ts`
+  - Disallowed: `src/history/insights.ts` (owned by T-112)
   Acceptance criteria:
-  - `writeSnapshot(state, path)` — writes to `path.tmp` then renames.
-  - `readSnapshot(path): TimelineState | null` — returns `null` if file missing.
-  - `archiveCompletedProject(snapshot, dir)` — writes to `dir/<projectId>-<completedAt>.json`.
-  - `listCompletedProjects(dir): ProjectSnapshot[]` — loads and validates each file; malformed files are skipped with a warning.
-  - Unit tests cover round-trip, atomic rename behaviour (simulated), listing with a mix of valid/invalid files.
+  - `writeSnapshot(state: TimelineState, path: string): Promise<void>` — writes to `path.tmp` then renames.
+  - `readSnapshot(path: string): Promise<TimelineState | null>` — returns `null` if missing.
+  - `archiveCompletedProject(snapshot: ProjectSnapshot, dir: string): Promise<string>` — writes to `dir/<projectId>-<completedAt>.json`, returns file path.
+  - `listCompletedProjects(dir: string): Promise<ProjectSnapshot[]>` — loads + validates; skips malformed with a warning.
+  - All inputs validated via schemas. All I/O async.
+  - Tests: round-trip, atomic rename (simulated), listing mixed valid/invalid files.
 
-- ID: T-021
+- ID: T-112
   Title: Cross-project insight aggregator
   Workstream: WS-10
   Owner: unassigned
   Status: ready
   Priority: P2
-  Dependencies: T-020
+  Dependencies: T-F00
   Ownership zone:
-  - Allowed: `src/history/insights.ts`, `src/history/__tests__/insights.test.ts`
+  - Allowed: `src/history/insights.ts`, `src/history/insights.test.ts`
+  - Disallowed: `src/history/store.ts` (owned by T-111)
   Acceptance criteria:
-  - `computeInsights(snapshots: ProjectSnapshot[]): Insight[]` where `Insight = { id, kind: "overrun_by_task_type", note: string, supportingProjectIds: string[], stat: { n: number, meanOverrunPct: number } }`.
-  - Groups tasks across snapshots by `task.type`; computes mean overrun pct = `(actualHours - estimateHours) / estimateHours` where `actualHours` is derived from final `TimelineState` (document the derivation).
-  - Returns empty array if fewer than 2 snapshots.
-  - Unit tests with 2 and 3 seeded snapshots assert insight shape and stat values.
+  - `Insight = { id, kind: "overrun_by_task_type", note: string, supportingProjectIds: string[], stat: { n: number, meanOverrunPct: number } }`.
+  - `computeInsights(snapshots: ProjectSnapshot[]): Insight[]` — groups tasks across snapshots by `task.type`; computes mean overrun pct from the final `TimelineState` (document derivation from `delayDays` + estimates).
+  - Returns empty array if fewer than 2 snapshots, or groups with `n < 2`.
+  - Tests with 2 and 3 seeded in-memory snapshots assert insight shape and stats.
 
-- ID: T-022
-  Title: Seed at least 2 completed-project snapshots for demo
+- ID: T-113
+  Title: History fixtures + seed script
   Workstream: WS-10
   Owner: unassigned
   Status: ready
   Priority: P2
-  Dependencies: T-005, T-020
+  Dependencies: T-F00
   Ownership zone:
-  - Allowed: `fixtures/history/**`, `scripts/seedHistory.ts`
+  - Allowed: `fixtures/history/**`, `fixtures/tasks.json`, `scripts/seedHistory.ts`, `scripts/seedHistory.test.ts`
+  - Disallowed: `src/history/**`
   Acceptance criteria:
-  - `fixtures/history/*.json` contains at least 2 `ProjectSnapshot` fixtures that would produce one non-trivial insight (e.g. two projects with `type: "auth"` tasks overrunning).
-  - `npm run seed:history` copies fixtures into `data/history/` (gitignored).
-  - Unit test asserts the seeded snapshots validate against `ProjectSnapshot` schema.
+  - `fixtures/tasks.json` encodes a single `Project` matching PRD §7: 5 features across 7 days, with one task of `type: "auth"`. Validates against `Project` schema.
+  - `fixtures/history/*.json` contains at least 2 `ProjectSnapshot` fixtures whose `type: "auth"` tasks overrun to produce a non-trivial insight.
+  - `scripts/seedHistory.ts` copies `fixtures/history/*.json` into `data/history/` (gitignored at the contents level).
+  - Tests assert all fixtures validate against the corresponding Zod schemas, and the seed script is idempotent.
 
-- ID: T-023
+### Wave 2 — Integration
+
+- ID: T-201
+  Title: Timeline recomputation engine
+  Workstream: WS-6
+  Owner: unassigned
+  Status: ready
+  Priority: P1
+  Dependencies: T-108, T-109, T-110
+  Ownership zone:
+  - Allowed: `src/engine/timeline.ts`, `src/engine/timeline.test.ts`
+  - Disallowed: other engine files (already owned by Wave 1 tasks)
+  Acceptance criteria:
+  - Pure function: `recomputeTimeline({ project, progress, velocity, scopeDelta, asOf, config }): TimelineState`.
+  - Remaining hours = sum over incomplete tasks of `(1 - progressPct) * estimateHours` + `scopeDelta.hoursDelta`.
+  - Available hours/day = `config.timeline.hoursPerDay` reduced during overlapping `disruptions` windows.
+  - `etaRecomputed` rolls forward business days over weekends per `workdaysPerWeek`.
+  - `delayDays` = business-day difference vs `project.plannedEnd` (can be negative).
+  - `status = "on_track"` iff `Math.abs(delayDays) <= config.status.onTrackDelayDaysThreshold`.
+  - Emits `TimelineEvent[]` for scope changes, velocity shifts over threshold, active disruptions.
+  - No I/O, no LLM calls.
+  - Tests: baseline no-delay, scope-add delay, velocity-drop delay, leave disruption delay, combined PRD §7 scenario.
+
+- ID: T-202
+  Title: Deviation + recommendation wiring (LLM-backed reasoning)
+  Workstream: WS-7
+  Owner: unassigned
+  Status: ready
+  Priority: P1
+  Dependencies: T-201, T-106, T-107
+  Ownership zone:
+  - Allowed: `src/engine/reasoning.ts`, `src/engine/reasoning.test.ts`
+  - Disallowed: other engine files
+  Acceptance criteria:
+  - `explainAndRecommend({ state, events, project, claude }): Promise<{ events: TimelineEvent[], recommendations: Recommendation[] }>`.
+  - Calls `explainDeviation` builder → `claude.complete(..., DeviationSchema)`; validates; drops any cause whose `evidence_activity_ids` contain ids not present in `events` (anti-hallucination guard).
+  - Each surviving cause translates to a `TimelineEvent` with `kind` heuristically mapped from evidence kinds (`commit` → `velocity_shift`, presence of `leave`/`downtime` → `blocker`, presence of scope-add → `scope_change`).
+  - Calls `recommend` builder → `claude.complete(..., RecommendSchema)`; validates; drops bad-citation items.
+  - Merges LLM events with `state.events`; deterministic events take precedence on conflict (same kind + timestamp window).
+  - Tests use mock Claude (via `fixtures/recorded-claude-responses.json`) covering: good citation path, bad citation dropped, recommendation mapping.
+
+- ID: T-203
+  Title: Pipeline orchestrator
+  Workstream: WS-11
+  Owner: unassigned
+  Status: ready
+  Priority: P1
+  Dependencies: T-101, T-102, T-103, T-111, T-201, T-202, T-113
+  Ownership zone:
+  - Allowed: `src/pipeline/run.ts`, `src/pipeline/run.test.ts`, `src/pipeline/index.ts`
+  - Disallowed: anything outside `src/pipeline/`
+  Acceptance criteria:
+  - `runPipeline({ project, sources, asOf, claude, config }): Promise<TimelineState>`.
+  - `sources` (optional object): `{ git?: { repoPath, since?, maxCommits? }, mcp?: { buffer: ActivityEvent[] }, synthetic?: { scenarioName } }`.
+  - Orchestrates: load each source → merge via normaliser → compute progress → compute velocity → compute scope-delta → recompute timeline → explain + recommend → write snapshot to `config.snapshot.currentFile` atomically → return state.
+  - Missing sources are tolerated (skip, don't throw).
+  - Tests wire mocked sources (stubbed git adapter, stubbed synthetic loader, empty mcp buffer) and mocked Claude; assert final `TimelineState` shape + snapshot write.
+
+- ID: T-204
+  Title: API routes — pipeline trigger + state + insights
+  Workstream: WS-8
+  Owner: unassigned
+  Status: ready
+  Priority: P1
+  Dependencies: T-203, T-111, T-112
+  Ownership zone:
+  - Allowed: `app/api/pipeline/route.ts`, `app/api/state/route.ts`, `app/api/history/insights/route.ts`, `app/api/*/route.test.ts` (colocated)
+  - Disallowed: `app/page.tsx` (owned by T-301), other `app/` files
+  Acceptance criteria:
+  - `POST /api/pipeline` runs the pipeline with server defaults (fixture project, repo root for git, `hackathon_demo` overlay, mock LLM) and returns the new `TimelineState`.
+  - `GET /api/state` returns the latest snapshot from `config.snapshot.currentFile` or `404`.
+  - `GET /api/history/insights` returns `Insight[]`.
+  - All routes return typed JSON; `Cache-Control: no-store`.
+  - Tests invoke route handlers directly with mocked pipeline + store.
+
+- ID: T-205
   Title: CLI — `run` entrypoint
   Workstream: WS-9
   Owner: unassigned
   Status: ready
   Priority: P1
-  Dependencies: T-019
+  Dependencies: T-203
   Ownership zone:
-  - Allowed: `src/cli/run.ts`, `package.json` (script)
+  - Allowed: `src/cli/run.ts`, `src/cli/run.test.ts`
+  - Disallowed: `src/cli/demo.ts` (T-206), `src/cli/mcpServer.ts` (T-104)
   Acceptance criteria:
   - `npm run ontrack -- --project fixtures/tasks.json --git . --asOf <iso>` executes the pipeline and prints a human-readable Markdown report: status pill, planned vs recomputed ETA, delay, events, recommendations, optional insight line.
-  - `--json` flag prints the raw `TimelineState` JSON.
+  - `--json` flag prints raw `TimelineState` JSON.
   - Exits non-zero on pipeline error.
-  - Unit test invokes the CLI handler function (not the shell) with mocked deps and asserts output string.
+  - Tests invoke the CLI handler function (not shell) with mocked deps and assert output string.
 
-- ID: T-024
-  Title: CLI — `demo` entrypoint (scripted scenario)
-  Workstream: WS-11
+- ID: T-206
+  Title: CLI — `demo` entrypoint (scripted scenario + recorded LLM responses)
+  Workstream: WS-9
   Owner: unassigned
   Status: ready
   Priority: P1
-  Dependencies: T-008, T-019, T-021, T-022, T-023
+  Dependencies: T-205, T-102, T-113, T-112, T-202
   Ownership zone:
-  - Allowed: `src/cli/demo.ts`, `package.json` (script), `fixtures/recorded-claude-responses.json`
+  - Allowed: `src/cli/demo.ts`, `src/cli/demo.test.ts`, `fixtures/recorded-claude-responses.json` (append-only, must preserve existing keys from T-106)
+  - Disallowed: `src/cli/run.ts` (T-205)
   Acceptance criteria:
-  - `npm run demo` runs end-to-end using `fixtures/tasks.json` as plan, `hackathon_demo` synthetic overlay, `mock` LLM mode, seeded history.
-  - Output contains: off-track status, at least 2 distinct deviation causes, at least 1 recommendation citing a real activity id, one historical insight line.
-  - Runs in under 10 seconds on a laptop.
-  - Exit code 0.
-  - Unit test asserts the exact expected status + presence of each required output line (evidence the scenario is deterministic).
+  - `npm run demo` runs end-to-end using `fixtures/tasks.json` + `hackathon_demo` overlay + `mock` LLM mode + seeded history.
+  - Appends any missing recorded Claude responses to `fixtures/recorded-claude-responses.json` so the demo is deterministic without network (must merge, not overwrite).
+  - Output contains: off-track status, ≥2 distinct deviation causes, ≥1 recommendation citing a real activity id, one historical insight line.
+  - Runs in under 10 seconds.
+  - Tests assert the exact expected status + presence of each required output line.
 
-- ID: T-025
-  Title: API routes — `/api/pipeline`, `/api/state`, `/api/history/insights`
+### Wave 3 — Finish (all parallel)
+
+- ID: T-301
+  Title: Web UI — Timeline View (single page + components)
   Workstream: WS-8
   Owner: unassigned
   Status: ready
   Priority: P1
-  Dependencies: T-019, T-020, T-021
+  Dependencies: T-204
   Ownership zone:
-  - Allowed: `app/api/**`
+  - Allowed: `app/page.tsx`, `app/components/**`, `app/globals.css`, `app/page.test.tsx`, `app/components/*.test.tsx`
+  - Disallowed: `app/api/**` (owned by T-204), `app/layout.tsx` (set by T-F00)
   Acceptance criteria:
-  - `POST /api/pipeline` runs the pipeline with server defaults (fixture project, git of repo root, `hackathon_demo` overlay, `mock` LLM) and returns the new `TimelineState`.
-  - `GET /api/state` returns the latest snapshot from `config.snapshot.currentFile` or `404` if absent.
-  - `GET /api/history/insights` returns `Insight[]`.
-  - All routes return typed JSON with cache-control `no-store`.
-  - Unit test via Next.js route handlers invoked directly; mocks pipeline and store.
-
-- ID: T-026
-  Title: Web UI — Timeline View (single page)
-  Workstream: WS-8
-  Owner: unassigned
-  Status: ready
-  Priority: P1
-  Dependencies: T-025
-  Ownership zone:
-  - Allowed: `app/page.tsx`, `app/components/**`, `app/globals.css`
-  Acceptance criteria:
-  - `/` renders on load: Status pill ("On track" green / "Off track" red), Planned vs Recomputed ETA, Delay in days, Events list (grouped by kind), Recommendations list, Historical Insight panel.
+  - `/` renders: Status pill (On-track green / Off-track red), Planned vs Recomputed ETA, Delay in days, Events list grouped by kind, Recommendations list, Historical Insight panel.
   - A "Run pipeline" button calls `POST /api/pipeline` and refreshes the view.
-  - Styling via Tailwind; desktop layout only; no auth.
-  - Empty-state messaging when there is no snapshot yet ("Click Run pipeline to capture your first state").
-  - Component test renders the page with a mocked state object and asserts key text is present.
+  - Tailwind styling; desktop-only.
+  - Empty state when no snapshot yet.
+  - Component test renders page with a mocked state and asserts key text.
 
-- ID: T-027
-  Title: README with quickstart, architecture, and MCP setup
-  Workstream: WS-12
-  Owner: unassigned
-  Status: ready
-  Priority: P1
-  Dependencies: T-010, T-024, T-026
-  Ownership zone:
-  - Allowed: `README.md`
-  Acceptance criteria:
-  - Sections: problem statement, how it works (one-paragraph), quickstart (`npm i && cp .env.example .env && npm run demo`), `npm run dev` instructions, architecture diagram (ASCII or Mermaid), MCP setup (sample `mcp.json` snippet + `npm run mcp:server`), known limitations, future work.
-  - Quickstart is verified by a contributor running it on a clean clone.
-  - Secrets are never shown; `.env.example` is referenced but not populated with a real key.
-
-- ID: T-028
+- ID: T-302
   Title: End-to-end integration test (demo scenario, LLM mocked)
   Workstream: WS-12
   Owner: unassigned
   Status: ready
   Priority: P1
-  Dependencies: T-024, T-025
+  Dependencies: T-206
   Ownership zone:
-  - Allowed: `src/__tests__/e2e.demo.test.ts`
+  - Allowed: `src/e2e.demo.test.ts`
+  - Disallowed: anywhere else
   Acceptance criteria:
   - Runs the demo pipeline function (not via `npm run demo` subprocess) with mock LLM and seeded history.
-  - Asserts: off-track status, delay > 0, at least 2 events, at least 1 recommendation with a cited evidence id that exists in the event list, at least 1 insight.
+  - Asserts: off-track status, delay > 0, ≥2 events, ≥1 recommendation with a cited evidence id that exists in the event list, ≥1 insight.
   - Runs under 5 seconds.
-  - Zero network calls (enforced via a fetch-stub assertion).
+  - Zero network (enforced via a fetch-stub assertion).
+
+- ID: T-303
+  Title: README with quickstart, architecture, and MCP setup
+  Workstream: WS-12
+  Owner: unassigned
+  Status: ready
+  Priority: P1
+  Dependencies: T-104, T-206
+  Ownership zone:
+  - Allowed: `README.md`
+  - Disallowed: anywhere else
+  Acceptance criteria:
+  - Sections: problem statement, how it works, quickstart (`npm i && cp .env.example .env && npm run demo`), `npm run dev` instructions, architecture diagram (ASCII or Mermaid), MCP setup (sample `mcp.json` snippet + `npm run mcp:server`), known limitations, future work.
+  - Secrets never shown; `.env.example` referenced only.
 
 ## In Progress
-
-- ID: T-001
-  Title: Initialise Next.js 15 + TypeScript project at repo root
-  Workstream: WS-1
-  Owner: engineer (subagent) in worktree `../ontrack-ai-worktrees/T-001` on branch `task/T-001`
-  Status: in_progress
-  Priority: P1
-  Dependencies: none
-  Ownership zone:
-  - Allowed: `package.json`, `package-lock.json`, `tsconfig.json`, `next.config.ts`, `eslint.config.mjs`, `next-env.d.ts`, `app/layout.tsx`, `app/page.tsx` (placeholder), `postcss.config.mjs`, `.gitignore`, `public/**`, `src/` (empty folder acceptable)
-  - Disallowed: `.swarm/**` (read-only), `.env`, `.env.example`, `ontrack-ai.proposal.md`, `README.md` (owned by T-027)
-  Acceptance criteria:
-  - Scaffold output equivalent to `create-next-app@latest` with TypeScript, App Router, ESLint, Tailwind CSS, `src/` directory, no import alias changes.
-  - `npm run dev` starts on http://localhost:3000 and renders the default home (confirmed by build + boot, not necessarily by live HTTP hit).
-  - `npm run build` succeeds.
-  - `.gitignore` includes `data/`, `.env`, `.env.local`, `node_modules/`, `.next/`, `coverage/`.
-  - Node engines pinned in `package.json` to `">=20"`.
-  - No changes outside the Allowed zone.
+_(empty at seed time)_
 
 ## Blocked
 
-- ID: T-050
+- ID: T-501
   Title: Live Anthropic API test of summarise / deviation / recommend prompts
   Workstream: WS-4
   Owner: unassigned
@@ -486,50 +512,50 @@ Hackathon-week delivery of the OnTrack AI vertical slice: MCP + git passive acti
   Priority: P3
   Dependencies: external — sponsor approval on spend + a budgeted token cap
   Ownership zone:
-  - Allowed: `src/ai/__tests__/claude.live.test.ts`
-  Blocker: Live API runs incur spend and are non-deterministic. Defer until sponsor confirms a per-run cap; default tests must never hit the network.
+  - Allowed: `src/ai/claude.live.test.ts`
+  Blocker: Live API runs incur spend and are non-deterministic. Default tests must never hit the network.
   Acceptance criteria:
   - Opt-in via `ONTRACK_LIVE_LLM=1`; skipped otherwise.
-  - Asserts schema-validity of real responses against the Zod schemas (not exact wording).
-  - Prints total tokens consumed and fails if over the configured cap.
+  - Asserts schema-validity of real responses against Zod schemas (not exact wording).
+  - Prints tokens consumed; fails over cap.
 
-- ID: T-051
-  Title: Richer historical intelligence — beyond single-metric aggregation
+- ID: T-502
+  Title: Richer historical intelligence — additional insight kinds
   Workstream: WS-10
   Owner: unassigned
   Status: blocked
   Priority: P3
-  Dependencies: T-021, product decision on which insight classes matter
+  Dependencies: T-112, product decision on insight classes
   Ownership zone:
   - Allowed: `src/history/**`
-  Blocker: v1 ships a single insight kind (`overrun_by_task_type`). Additional kinds (e.g. "tasks with external dependencies slip more", "velocity drops after infra incidents") require richer fixtures and a product decision.
+  Blocker: v1 ships a single insight kind. Additional kinds need richer fixtures and a product decision.
   Acceptance criteria: TBD on activation.
 
-- ID: T-052
+- ID: T-503
   Title: Real MCP integration with external tools (beyond Cursor)
   Workstream: WS-2
   Owner: unassigned
   Status: blocked
   Priority: P3
-  Dependencies: T-010, external — target MCP servers chosen by sponsor
+  Dependencies: T-104, external — sponsor chooses target MCP servers
   Ownership zone:
   - Allowed: `src/capture/mcp/**`, `README.md` (additions)
-  Blocker: v1 covers a custom OnTrack MCP server and a best-effort client adapter. Production-grade consumption of specific third-party MCP servers (git MCP, filesystem MCP, Slack MCP) requires sponsor choice and per-server adapters.
+  Blocker: v1 covers a custom server and a best-effort client adapter. Production-grade consumption of specific third-party MCP servers requires sponsor choice.
   Acceptance criteria: TBD on activation.
 
-- ID: T-053
+- ID: T-504
   Title: Live-repo demo instead of synthetic overlay
-  Workstream: WS-11
+  Workstream: WS-3
   Owner: unassigned
   Status: blocked
   Priority: P3
-  Dependencies: T-024, availability of a real repo whose recent history produces a clean delay signal
+  Dependencies: T-206, a real repo producing a clean delay signal
   Ownership zone:
   - Allowed: `fixtures/**`, `src/cli/demo.ts`
-  Blocker: Real-repo signals are noisy for a 5-minute judged demo. Keep backlog item visible in case a suitable repo emerges.
+  Blocker: Real signals are noisy for a 5-minute judged demo.
   Acceptance criteria: TBD on activation.
 
-- ID: T-054
+- ID: T-505
   Title: Persistent store (SQLite) replacement for JSON snapshots
   Workstream: WS-10
   Owner: unassigned
@@ -538,7 +564,7 @@ Hackathon-week delivery of the OnTrack AI vertical slice: MCP + git passive acti
   Dependencies: sponsor decision to migrate off JSON
   Ownership zone:
   - Allowed: `src/history/**`
-  Blocker: Explicit v1 non-goal (no DB). Parked for post-hackathon follow-up if the product graduates.
+  Blocker: Explicit v1 non-goal.
   Acceptance criteria: TBD on activation.
 
 ## Review
@@ -548,22 +574,24 @@ _(empty)_
 _(empty)_
 
 ## Decisions / Notes
-- **Stack locked (2026-04-24)**: Next.js 15 App Router + TypeScript in a single package at repo root. Rationale: "leanest stack" per sponsor — one framework covers CLI, API routes, and UI with a single dev server and toolchain.
-- **LLM provider locked (2026-04-24)**: Anthropic Claude via `@anthropic-ai/sdk`. Env var name `ANTROPHIC_API_KEY` preserved exactly as in sponsor-provided `.env.example` — do not rename.
-- **Claude model default locked (2026-04-24)**: `claude-sonnet-4-5`. Overridable at runtime via env var `ANTROPHIC_MODEL` (spelling aligned with `ANTROPHIC_API_KEY`). `ontrack.config.ts` (T-004) reads the env var with `claude-sonnet-4-5` as fallback.
-- **Execution pattern locked (2026-04-24)**: parallel subagents + git worktrees. Orchestrator creates a worktree + branch per task under `../ontrack-ai-worktrees/<task-id>` on branch `task/<task-id>`. An Engineer subagent executes in the worktree and commits to the task branch; a readonly Reviewer subagent validates; Orchestrator merges `--no-ff` to `main` on approval, removes the worktree, deletes the branch. `changes_requested` routes back to the Engineer in the same worktree.
-- **Branching strategy (2026-04-24)**: no direct commits to `main` from engineering work. Only Orchestrator PM artefacts (backlog updates, decision notes, merge commits) land on `main` directly. All feature work flows through `task/<task-id>` branches.
-- **Persistence locked (2026-04-24)**: in-memory state with JSON snapshots to disk under `data/` (gitignored). No database. Atomic write via tmp + rename.
-- **MCP scope locked (2026-04-24)**: both a custom MCP server (OnTrack *exposes* an MCP interface to receive activity-recording tool calls from Cursor) and a client-side adapter (OnTrack *connects to* other MCP servers to pull events). The custom server is demo-critical path; the client adapter is P3.
-- **Demo determinism (2026-04-24)**: demo defaults to `ONTRACK_LLM_MODE=mock` with recorded Claude responses in `fixtures/recorded-claude-responses.json`. Live mode is opt-in. All tests run with mock mode; no network.
-- **Historical Intelligence depth (2026-04-24)**: MVP scope — single insight kind (`overrun_by_task_type`) computed over seeded snapshots, surfaced in CLI + UI. Richer analysis tracked as T-051 (blocked by product decision).
-- **Timeline (2026-04-24)**: 1-week hackathon. Slicing aims for items completable in one bounded session. Merge order follows the dependency graph in this backlog.
-- **Open question — Claude model**: `ontrack.config.ts` ships with a default model name in T-004; confirm before T-012 ships whether the default matches the key's allowed models.
-- **Open question — git adapter dep**: T-007 allows `simple-git` (ergonomic) vs raw `execFile` (zero-dep). Implementation chooses and records a note.
-- **Ownership zone enforcement**: no item may touch `.swarm/**` (framework is read-only except this project folder) or `.env` / `.env.example` outside T-003. Shared files that might tempt cross-editing: `package.json` (deps/scripts), `tsconfig.json`, `README.md` — coordinate via PM if more than one task needs to edit.
-- **Parallelisation guidance for the Orchestrator**:
-  - After T-001+T-002+T-003+T-004+T-005 land (foundation wave), T-006 / T-007 / T-008 / T-012 / T-020 can run in parallel — disjoint ownership zones.
-  - T-014 / T-015 / T-016 are parallel-safe once T-005 and T-009 are done.
-  - T-017 gates T-018 and T-019; T-019 gates T-023 and T-025; T-025 gates T-026.
-  - T-010 and T-011 are on the MCP track and can proceed in parallel with the engine track after the foundation wave.
-  - T-024 (demo) is the final assembly step before T-027 (README) and T-028 (e2e test).
+- **Stack locked (2026-04-24)**: Next.js 15 App Router + TypeScript in a single package at repo root. One framework covers CLI, API routes, and UI with a single dev server.
+- **LLM provider locked (2026-04-24)**: Anthropic Claude via `@anthropic-ai/sdk`. Env var `ANTROPHIC_API_KEY` spelling preserved exactly.
+- **Claude model default locked (2026-04-24)**: `claude-sonnet-4-5`. Overridable at runtime via `ANTROPHIC_MODEL`.
+- **Execution pattern locked (2026-04-24)**: parallel subagents + git worktrees. Orchestrator creates a worktree + branch per task under `../ontrack-ai-worktrees/<task-id>` on branch `task/<task-id>`. An Engineer subagent executes in the worktree and commits to the task branch; a readonly Reviewer subagent validates; Orchestrator merges `--no-ff` to `main` on approval, removes worktree, deletes branch.
+- **Branching strategy (2026-04-24)**: no direct commits to `main` from engineering work. Only Orchestrator PM artefacts (backlog updates, decision notes, merge commits) land on `main`.
+- **Parallelism-first backlog restructure (2026-04-24)**: collapsed scaffold + schemas + config + credentials into **T-F00** so Wave 1 has 13 genuinely parallel tasks. All `package.json` scripts are pre-wired in T-F00 so later tasks never touch it. Tests are colocated (`*.test.ts` next to module), eliminating `src/__tests__/` as a shared folder.
+- **Hot-file audit (2026-04-24)**: after T-F00, `package.json`, `tsconfig.json`, `vitest.config.ts`, `.gitignore` are all frozen until Wave 3. No Wave 1 task touches any repo-root config file. The only multi-owner fixture is `fixtures/recorded-claude-responses.json`: T-106 creates it as `{}`, T-206 appends (must merge, not overwrite). Reviewer should enforce the merge rule.
+- **Test convention (2026-04-24)**: colocated tests (`foo.ts` + `foo.test.ts` side by side). Each task owns its own test files.
+- **Worktree path convention (2026-04-24)**: `c:/Users/fl-sayyid.khan/Personal/hackathon/ontrack-ai-worktrees/<task-id>`, branch `task/<task-id>`. Orchestrator creates and destroys; engineers never change branches.
+- **Parallelism dispatch guidance for the Orchestrator**:
+  - Wave 0 dispatches exactly one engineer (T-F00). Wait for Reviewer approval + merge before Wave 1.
+  - Wave 1 dispatches all 13 tasks (T-101 … T-113) simultaneously as background subagents. Each gets its own worktree. Reviewer dispatches occur as Engineer reports land — can also be parallel if resources allow.
+  - Wave 2 starts task-by-task as dependencies merge to main:
+    - T-201 kicks off as soon as T-108 + T-109 + T-110 are merged (don't wait for the rest of Wave 1).
+    - T-202 kicks off as soon as T-201 + T-106 + T-107 are merged.
+    - T-203 requires T-101 + T-102 + T-103 + T-111 + T-201 + T-202 + T-113 merged.
+    - T-204 + T-205 launch in parallel immediately after T-203 merges.
+    - T-206 starts after T-205 merges (and T-112, T-113 already merged).
+  - Wave 3: T-301 + T-302 + T-303 dispatched in parallel after T-206 merges.
+- **Open question — Claude model access**: the default `claude-sonnet-4-5` may not be reachable with the provided key. T-106's live path will fail loud if the model is wrong; default `mock` mode keeps everything unblocked. Sponsor to override via `ANTROPHIC_MODEL` if needed.
+- **Open question — `create-next-app` non-empty dir handling**: T-F00 engineer must handle scaffolding into a dir that already contains `.swarm/`, `.env.example`, `.gitignore`, and `README.md`. Strategy documented in the T-F00 delegation.
