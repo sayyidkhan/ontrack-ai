@@ -53,16 +53,9 @@ Peak concurrency: **13 engineer subagents** during Wave 1. Peak again at **3** i
 ## Ready
 
 ### Wave 0 — Foundation (serial, must land first)
-
-- ID: T-F00
-  Title: Foundation megatask — scaffold, schemas, config, credentials, vitest, folder tree, all deps, all scripts
-  Workstream: WS-1
-  Owner: unassigned
-  Status: ready
-  Priority: P1
-  Dependencies: none
+_All Wave 0 items are in progress or done — see sections below._
   Ownership zone:
-  - Allowed: `package.json`, `package-lock.json`, `tsconfig.json`, `next.config.ts`, `eslint.config.mjs`, `next-env.d.ts`, `postcss.config.mjs`, `tailwind.config.ts` (if emitted), `.gitignore`, `vitest.config.ts`, `app/layout.tsx`, `app/page.tsx`, `app/globals.css`, `public/**`, `src/plan/schema.ts`, `src/plan/schema.test.ts`, `src/config/ontrack.config.ts`, `src/config/loader.ts`, `src/config/loader.test.ts`, `src/credentials/index.ts`, `src/credentials/index.test.ts`, `src/capture/git/.gitkeep`, `src/capture/mcp/.gitkeep`, `src/capture/synthetic/.gitkeep`, `src/ai/.gitkeep`, `src/ai/prompts/.gitkeep`, `src/engine/.gitkeep`, `src/history/.gitkeep`, `src/pipeline/.gitkeep`, `src/cli/.gitkeep`, `app/api/.gitkeep`, `fixtures/.gitkeep`, `fixtures/history/.gitkeep`, `data/.gitkeep`, `data/snapshots/.gitkeep`, `data/history/.gitkeep`, `scripts/.gitkeep`, `src/smoke.test.ts`
+  - Allowed: `package.json`, `package-lock.json`, `tsconfig.json`, `next.config.ts`, `eslint.config.mjs`, `next-env.d.ts`, `postcss.config.mjs`, `tailwind.config.ts` (if emitted), `.gitignore`, `vitest.config.ts`, `AGENTS.md`, `CLAUDE.md` (CNA defaults), `src/app/layout.tsx`, `src/app/page.tsx`, `src/app/globals.css`, `src/app/favicon.ico`, `public/**`, `src/plan/schema.ts`, `src/plan/schema.test.ts`, `src/config/ontrack.config.ts`, `src/config/loader.ts`, `src/config/loader.test.ts`, `src/credentials/index.ts`, `src/credentials/index.test.ts`, `src/capture/git/.gitkeep`, `src/capture/mcp/.gitkeep`, `src/capture/synthetic/.gitkeep`, `src/ai/.gitkeep`, `src/ai/prompts/.gitkeep`, `src/engine/.gitkeep`, `src/history/.gitkeep`, `src/pipeline/.gitkeep`, `src/cli/.gitkeep`, `src/app/api/.gitkeep`, `fixtures/.gitkeep`, `fixtures/history/.gitkeep`, `data/.gitkeep`, `data/snapshots/.gitkeep`, `data/history/.gitkeep`, `scripts/.gitkeep`, `src/smoke.test.ts`
   - Disallowed: `.swarm/**`, `.env`, `.env.example`, `ontrack-ai.proposal.md`, `README.md` (keep the existing one-liner; T-303 fully rewrites it)
   Acceptance criteria:
   - **Scaffold**: `create-next-app@latest . --yes --ts --app --tailwind --eslint --src-dir --import-alias "@/*" --use-npm` (or equivalent). `npm run dev` boots; `npm run build` succeeds; `npm run lint` passes.
@@ -408,8 +401,8 @@ Peak concurrency: **13 engineer subagents** during Wave 1. Peak again at **3** i
   Priority: P1
   Dependencies: T-203, T-111, T-112
   Ownership zone:
-  - Allowed: `app/api/pipeline/route.ts`, `app/api/state/route.ts`, `app/api/history/insights/route.ts`, `app/api/*/route.test.ts` (colocated)
-  - Disallowed: `app/page.tsx` (owned by T-301), other `app/` files
+  - Allowed: `src/app/api/pipeline/route.ts`, `src/app/api/state/route.ts`, `src/app/api/history/insights/route.ts`, `src/app/api/*/route.test.ts` (colocated)
+  - Disallowed: `src/app/page.tsx` (owned by T-301), other `src/app/` files (layout, globals)
   Acceptance criteria:
   - `POST /api/pipeline` runs the pipeline with server defaults (fixture project, repo root for git, `hackathon_demo` overlay, mock LLM) and returns the new `TimelineState`.
   - `GET /api/state` returns the latest snapshot from `config.snapshot.currentFile` or `404`.
@@ -460,8 +453,8 @@ Peak concurrency: **13 engineer subagents** during Wave 1. Peak again at **3** i
   Priority: P1
   Dependencies: T-204
   Ownership zone:
-  - Allowed: `app/page.tsx`, `app/components/**`, `app/globals.css`, `app/page.test.tsx`, `app/components/*.test.tsx`
-  - Disallowed: `app/api/**` (owned by T-204), `app/layout.tsx` (set by T-F00)
+  - Allowed: `src/app/page.tsx` (overwrite CNA placeholder), `src/app/components/**`, `src/app/page.test.tsx`, `src/app/components/*.test.tsx`
+  - Disallowed: `src/app/api/**` (owned by T-204), `src/app/layout.tsx` and `src/app/globals.css` (set by T-F00, leave alone or make minimal Tailwind tweaks only if strictly needed)
   Acceptance criteria:
   - `/` renders: Status pill (On-track green / Off-track red), Planned vs Recomputed ETA, Delay in days, Events list grouped by kind, Recommendations list, Historical Insight panel.
   - A "Run pipeline" button calls `POST /api/pipeline` and refreshes the view.
@@ -500,7 +493,24 @@ Peak concurrency: **13 engineer subagents** during Wave 1. Peak again at **3** i
   - Secrets never shown; `.env.example` referenced only.
 
 ## In Progress
-_(empty at seed time)_
+
+- ID: T-F00
+  Title: Foundation megatask — scaffold, schemas, config, credentials, vitest, folder tree, all deps, all scripts
+  Workstream: WS-1
+  Owner: engineer (subagent, completed) + reviewer (subagent, in flight) in worktree `../ontrack-ai-worktrees/T-F00` on branch `task/T-F00`
+  Status: in_progress (under review)
+  Priority: P1
+  Dependencies: none
+  Commits landed on `task/T-F00`:
+  - `fb004e3 chore(scaffold): bootstrap next.js app router + typescript + tailwind + all future deps and scripts`
+  - `070dfcc feat(foundation): add canonical zod schemas, config loader, credentials, vitest wire, folder skeleton`
+  Validation (Orchestrator spot check):
+  - `npm run build` exits 0
+  - `npm run lint` exits 0
+  - `npm test` passes 27/27 (smoke 1, credentials 3, config 7, schema 16)
+  PM follow-ups after merge:
+  - Orchestrator already updated Wave 2 (T-204) and Wave 3 (T-301) ownership zones to use `src/app/...` paths (Next.js 16 uses `--src-dir` layout). The stray empty `app/api/.gitkeep` at worktree root is harmless dead weight; can be pruned in a later cleanup or absorbed by a Wave 2 task without scope expansion.
+  Full acceptance criteria: see the T-F00 entry archive in git history at commit `d17f86c` of `backlog.md` (pre-move content).
 
 ## Blocked
 
